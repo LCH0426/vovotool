@@ -1,15 +1,16 @@
 #pragma once
 #include <cmath>
 
-// The existing Map/CharacterPage route preserves its native taps. Other menus
-// don't receive an EasyTouch sample until the left press becomes a drag.
+// Map begins sampling on Down for native blank-area taps. Other menus wait
+// for a drag, but both use the same page-owned session and release path.
 struct MenuMousePoint { float x,y; };
 struct MenuMousePosition { float x,y,z; };
-struct MenuMouseDrag {
+struct MenuMouseSession {
     P page=0,easyTouch=0,finger=0;
     MenuMousePoint press{};
+    bool allowTap=false;
 };
-MenuMouseDrag menuDrag;
+MenuMouseSession menuMouse;
 std::atomic<bool> menuDragReady{false};
 bool(*menuOwnsCursor)(void*,void*)=nullptr;
 MenuMousePosition(*menuMousePosition)(void*)=nullptr;
@@ -23,75 +24,78 @@ P menuFingerSlot(P easyTouch){
     const P array=read<P>(easyTouch+easyTouchFingers);
     return classIs(array,"Finger[]")&&read<int>(array+0x18)==100?array+0x20:0;
 }
-void clearMenuDrag(P easyTouch){
-    if(menuDrag.easyTouch==easyTouch&&menuDrag.finger){
+void clearMenuMouse(P easyTouch){
+    if(menuMouse.easyTouch==easyTouch&&menuMouse.finger){
         const P slot=menuFingerSlot(easyTouch);
-        if(slot&&read<P>(slot)==menuDrag.finger)write<P>(slot,0);
+        if(slot&&read<P>(slot)==menuMouse.finger)write<P>(slot,0);
     }
-    menuDrag={};
+    menuMouse={};
 }
 bool exceedsDragTolerance(MenuMousePoint delta,float tolerance){
     const float distance=delta.x*delta.x+delta.y*delta.y;
     return std::isfinite(distance)&&std::isfinite(tolerance)&&tolerance>=0&&distance>tolerance*tolerance;
 }
-bool useMenuDrag(void* self,P page,bool down,bool held,bool up,void* method){
+bool useMenuMouse(void* self,P page,bool allowTap,bool down,bool held,bool up,void* method){
     const P easyTouch=(P)self;
     if(down){
-        clearMenuDrag(easyTouch);
-        if(held&&!up){
-            const auto pos=menuMousePosition(nullptr);
-            if(std::isfinite(pos.x)&&std::isfinite(pos.y))menuDrag={page,easyTouch,0,{pos.x,pos.y}};
+        clearMenuMouse(easyTouch);
+        if(allowTap)menuMouse={page,easyTouch,0,{},true};
+        else{
+            if(held&&!up){
+                const auto pos=menuMousePosition(nullptr);
+                if(std::isfinite(pos.x)&&std::isfinite(pos.y))menuMouse={page,easyTouch,0,{pos.x,pos.y},false};
+            }
+            return false;
         }
-        return false;
     }
-    if(menuDrag.page!=page||menuDrag.easyTouch!=easyTouch||(!held&&!up)){
-        clearMenuDrag(easyTouch);return false;
+    if(menuMouse.page!=page||menuMouse.easyTouch!=easyTouch||menuMouse.allowTap!=allowTap||!(down||held||up)){
+        clearMenuMouse(easyTouch);return false;
     }
 
-    const bool starting=!menuDrag.finger;
+    const bool seedDrag=!allowTap&&!menuMouse.finger;
     float tolerance=0;
-    if(starting){
-        if(!held){clearMenuDrag(easyTouch);return false;}
+    if(seedDrag){
+        if(!held){clearMenuMouse(easyTouch);return false;}
         const auto pos=menuMousePosition(nullptr);
         tolerance=read<float>(easyTouch+stationaryTolerance,-1);
-        if(!exceedsDragTolerance({pos.x-menuDrag.press.x,pos.y-menuDrag.press.y},tolerance))return false;
+        if(!exceedsDragTolerance({pos.x-menuMouse.press.x,pos.y-menuMouse.press.y},tolerance))return false;
         const int priority=read<int>(easyTouch+gesturePriority,-1);
-        if(priority!=0&&priority!=1){clearMenuDrag(easyTouch);return false;}
+        if(priority!=0&&priority!=1){clearMenuMouse(easyTouch);return false;}
     }
     const P slot=menuFingerSlot(easyTouch);
-    if(!slot||read<P>(slot)!=menuDrag.finger){clearMenuDrag(easyTouch);return false;}
+    if(!slot||read<P>(slot)!=menuMouse.finger){clearMenuMouse(easyTouch);return false;}
 
     forwardMouseSample(self,method);
     const P finger=read<P>(slot);
-    if(!classIs(finger,"Finger")||read<int>(finger+fingerIndex,-1)!=0||(!starting&&finger!=menuDrag.finger)){
-        write<P>(slot,0);menuDrag={};return true;
+    if(!classIs(finger,"Finger")||read<int>(finger+fingerIndex,-1)!=0||(menuMouse.finger&&finger!=menuMouse.finger)){
+        write<P>(slot,0);menuMouse={};return true;
     }
-    menuDrag.finger=finger;
-    if(starting){
+    menuMouse.finger=finger;
+    if(seedDrag){
         MenuMousePoint pos{};
-        if(!readMemory(finger+fingerPosition,&pos,sizeof(pos))){clearMenuDrag(easyTouch);return true;}
-        const MenuMousePoint delta{pos.x-menuDrag.press.x,pos.y-menuDrag.press.y};
-        if(!exceedsDragTolerance(delta,tolerance)){clearMenuDrag(easyTouch);return true;}
+        if(!readMemory(finger+fingerPosition,&pos,sizeof(pos))){clearMenuMouse(easyTouch);return true;}
+        const MenuMousePoint delta{pos.x-menuMouse.press.x,pos.y-menuMouse.press.y};
+        if(!exceedsDragTolerance(delta,tolerance)){clearMenuMouse(easyTouch);return true;}
 
         // Native press hit-testing uses the original cursor position. Then
         // outer EasyTouch.Update processes the first real movement this frame.
-        write<MenuMousePoint>(finger+fingerPosition,menuDrag.press);
+        write<MenuMousePoint>(finger+fingerPosition,menuMouse.press);
         write<MenuMousePoint>(finger+fingerDelta,{});
         write<int>(finger+fingerPhase,phaseBegan);
         menuFingerStart(self,0,nullptr);
         if(!enabled||!windowFocused||captured||cursor!=1000||topUiContext()!=page||
            menuFingerSlot(easyTouch)!=slot||read<P>(slot)!=finger){
-            clearMenuDrag(easyTouch);return true;
+            clearMenuMouse(easyTouch);return true;
         }
         write<MenuMousePoint>(finger+fingerPosition,pos);
         write<MenuMousePoint>(finger+fingerDelta,delta);
         write<int>(finger+fingerPhase,phaseMoved);
     }else if(up&&!held){
-        // A new menu route is drag-only, even if the native recognizer didn't
-        // classify the movement as a drag (e.g. an intervening UI transition).
-        const int gesture=read<int>(finger+fingerGesture,-1);
-        if(gesture!=gestureDrag&&gesture!=gestureSwipe)write<int>(finger+fingerPhase,phaseCanceled);
-        menuDrag={}; // Let native OneFinger consume the release/cancel.
+        if(!allowTap){
+            const int gesture=read<int>(finger+fingerGesture,-1);
+            if(gesture!=gestureDrag&&gesture!=gestureSwipe)write<int>(finger+fingerPhase,phaseCanceled);
+        }
+        menuMouse={}; // Let native OneFinger consume the release/cancel.
     }
     return true;
 }
