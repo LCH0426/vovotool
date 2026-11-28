@@ -54,5 +54,6 @@ void installMapMouse(P address){
         mapMouseStatus=-2;return;
     }
     installMenuMouseDrag(address);
+    if(menuDragReady)installMenuMouseTap(address);
     mapMouseStatus=1;
 }

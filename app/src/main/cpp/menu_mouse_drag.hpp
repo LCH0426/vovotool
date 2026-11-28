@@ -1,10 +1,11 @@
 #pragma once
 #include <cmath>
 
-// Map begins sampling on Down for native blank-area taps. Other menus wait
-// for a drag, but both use the same page-owned session and release path.
+// The map and unclaimed menu targets sample from Down. Regular UI press
+// targets wait for a drag so their normal clicks don't get duplicated.
 struct MenuMousePoint { float x,y; };
 struct MenuMousePosition { float x,y,z; };
+#include "menu_mouse_tap.hpp"
 struct MenuMouseSession {
     P page=0,easyTouch=0,finger=0;
     MenuMousePoint press{};
@@ -35,23 +36,25 @@ bool exceedsDragTolerance(MenuMousePoint delta,float tolerance){
     const float distance=delta.x*delta.x+delta.y*delta.y;
     return std::isfinite(distance)&&std::isfinite(tolerance)&&tolerance>=0&&distance>tolerance*tolerance;
 }
-bool useMenuMouse(void* self,P page,bool allowTap,bool down,bool held,bool up,void* method){
+bool useMenuMouse(void* self,P page,bool mapTap,bool down,bool held,bool up,void* method){
     const P easyTouch=(P)self;
     if(down){
         clearMenuMouse(easyTouch);
-        if(allowTap)menuMouse={page,easyTouch,0,{},true};
+        if(mapTap)menuMouse={page,easyTouch,0,{},true};
         else{
-            if(held&&!up){
-                const auto pos=menuMousePosition(nullptr);
-                if(std::isfinite(pos.x)&&std::isfinite(pos.y))menuMouse={page,easyTouch,0,{pos.x,pos.y},false};
-            }
-            return false;
+            const auto pos=menuMousePosition(nullptr);
+            if(!std::isfinite(pos.x)||!std::isfinite(pos.y))return false;
+            const MenuMousePoint press{pos.x,pos.y};
+            const bool allowTap=menuTapIsUnclaimed(self,press);
+            if(allowTap||(held&&!up))menuMouse={page,easyTouch,0,press,allowTap};
+            if(!allowTap)return false;
         }
     }
-    if(menuMouse.page!=page||menuMouse.easyTouch!=easyTouch||menuMouse.allowTap!=allowTap||!(down||held||up)){
+    if(menuMouse.page!=page||menuMouse.easyTouch!=easyTouch||!(down||held||up)){
         clearMenuMouse(easyTouch);return false;
     }
 
+    const bool allowTap=menuMouse.allowTap;
     const bool seedDrag=!allowTap&&!menuMouse.finger;
     float tolerance=0;
     if(seedDrag){

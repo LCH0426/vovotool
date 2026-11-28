@@ -280,6 +280,48 @@
       "bytes": "ff8300d1fe4f01a9e10100b4203440fd"
     }
   ],
+  "menuTap": [
+    {
+      "name": "menuTapPickUi",
+      "rva": 159249212,
+      "bytes": "fe4fbfa9f30300aa79f5ff9780000036"
+    },
+    {
+      "name": "menuTapFindComponent",
+      "rva": 156726872,
+      "bytes": "800000b4000840f9400000b40e5a1717"
+    },
+    {
+      "name": "menuTapTransform",
+      "rva": 156727272,
+      "bytes": "fe0f1ef8f44f01a9200e00b4080840f9"
+    },
+    {
+      "name": "menuTapDownLoad",
+      "rva": 207705112,
+      "bytes": "aa900490f40300aa410d43f9097d4179"
+    },
+    {
+      "name": "menuTapClickLoad",
+      "rva": 207705468,
+      "bytes": "a8900490e20313aae30300aaf44f41a9"
+    },
+    {
+      "name": "menuTapClickSlotLoad",
+      "rva": 207705484,
+      "bytes": "012143f9e0031f2afe0742f8a49fd314"
+    },
+    {
+      "name": "menuTapEventModuleLayout",
+      "rva": 147218064,
+      "bytes": "001040f9c0035fd6001440f9c0035fd6"
+    },
+    {
+      "name": "menuTapRaycastCacheLayout",
+      "rva": 159238548,
+      "bytes": "627a40f9e10314aaae26d297687a40f9"
+    }
+  ],
   "teamLoading": [
     {
       "name": "teamLoadingMoveNext",
