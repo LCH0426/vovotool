@@ -14,12 +14,14 @@ P topUiContext(){
     if(count<1||count>32||capacity<count||capacity>128)return 0;
     return read<P>(items+0x20+(count-1)*sizeof(P));
 }
-bool contextPageIs(P context,const char16_t* expected){
+bool contextPageName(P context,std::u16string& name){
     if(!context)return false;
     const P descriptor=read<P>(context+0x130);
-    if(!classIs(descriptor,"DJJPPIKOCAC"))return false;
+    return classIs(descriptor,"DJJPPIKOCAC")&&readManagedText(read<P>(descriptor+0x10),name);
+}
+bool contextPageIs(P context,const char16_t* expected){
     std::u16string name;
-    return readManagedText(read<P>(descriptor+0x10),name)&&name==expected;
+    return contextPageName(context,name)&&name==expected;
 }
 void requestCrafting(){
     craftRequests++;

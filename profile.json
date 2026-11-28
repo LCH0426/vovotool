@@ -253,6 +253,33 @@
       "bytes": "1f18007108010054089808b0083141f9"
     }
   ],
+  "menuMouse": [
+    {
+      "name": "menuMouseOwnsCursor",
+      "rva": 243423416,
+      "bytes": "08e841b91fa10f71e0179f1ac0035fd6"
+    },
+    {
+      "name": "menuMousePosition",
+      "rva": 176080372,
+      "bytes": "28ad05f002e4002f083141f900055a2d"
+    },
+    {
+      "name": "menuMouseTouchStart",
+      "rva": 159238964,
+      "bytes": "fe57bea9f44f01a9096c40f9490700b4"
+    },
+    {
+      "name": "menuMouseOneFinger",
+      "rva": 159236252,
+      "bytes": "ff4301d1fe6701a9f85f02a9f65703a9"
+    },
+    {
+      "name": "menuMouseTolerance",
+      "rva": 159240300,
+      "bytes": "ff8300d1fe4f01a9e10100b4203440fd"
+    }
+  ],
   "teamLoading": [
     {
       "name": "teamLoadingMoveNext",

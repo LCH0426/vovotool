@@ -40,3 +40,11 @@ Android 的 `EasyTouch.Update` 直接读取真实触摸点数，并以 `realTouc
 在同一 Build ID 的 dump 与 ARM64 库中，角色详情页上下文为 `LDALOPOAFFN`，持有 `MonoCharacterPage`，其角色、圣遗物模型通过 `MonoUIModelSetup` 处理 `MonoEasyTouchEventHandlerBase` 订阅的手势。Android 的 `EasyTouch.Update` 默认只送入真实触摸，原修复又只允许顶层地图转换，所以角色页的鼠标拖动没有进入这条链路。
 
 复用地图现有的转换入口及版本校验，只新增角色详情页上下文。按下、拖动、松开由游戏原生手势处理，不修改光标捕获、模型旋转算法或命中判断。手势绑定收到新左键按下的顶层页面实例，切页不沿用按住的鼠标；失焦、真实触屏及非 PC 模式继续透传。`mapMouseState` 计数仍只统计地图。
+
+## 复用到其他菜单
+
+dump 中还能看到 `MonoSimpleHorizontalRotateCtrl`、`MonoActivitySceneUITouch` 等预览和活动控件使用同一类 EasyTouch 回调。新版不再逐页枚举：在 PC 键鼠模式下，仅当顶层页面描述符有效、页面自身声明 `Normal` 菜单光标、实际为菜单光标且未捕获时，才补发鼠标拖动。大世界主页面、仅继承光标状态的浮层、真实触屏和非 PC 模式不使用通用转换。
+
+新增覆盖仅处理左键拖动。页内按下只记录游戏原生光标坐标；移动超过 EasyTouch 的 `StationaryTolerance` 才通过 `OnFingerTouchStart` 按原始按下位置命中，再把当前位置和位移交给原生识别器。松手沿用原生结束；若未被识别为滑动或拖动则取消，不补发点击。失焦、切页或触屏接管时不把模拟手指带过去。地图和角色页保留原已有行为；新增原生入口单独校验，不匹配时只停用通用覆盖。
+
+这覆盖共享 EasyTouch 且符合上述菜单条件的单指拖动，不替换 Unity 原有的鼠标事件，也不模拟多指手势。使用独立输入链路或没有声明菜单光标的玩法不在自动覆盖范围内。
