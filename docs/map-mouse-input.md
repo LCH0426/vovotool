@@ -54,3 +54,5 @@ Android 的 `EasyTouch.Update` 直接读取真实触摸点数，并以 `realTouc
 用户确认图鉴首页的「旅行日志」等立体图标能拖动但不能单击。`MonoSceneUISetup.SetOnDragCodexSlot` 的无拖动释放分支会调用 `CAHMKPNFKOG`，再交给原生分类选择；前版除地图外没有转发静止按下和松开。
 
 每次在符合条件的菜单新按左键时，以 EasyTouch 的 `GetFirstUIElement` 原生刷新命中。仅无 UI 命中，或命中对象及祖先没有 `IPointerDownHandler` / `IPointerClickHandler` 时，才沿用地图的完整手势，让游戏处理单击与命中。已有普通鼠标接收者、命中查询不完整或可选版本指纹不匹配时，保留原鼠标点击和只补拖动。无需在代码中增加图鉴页名；地图及其计数行为保持原样。
+
+0.1.34 通用点按候选已在 Lenovo TB710FU 上覆盖安装并重启游戏，用户反馈图鉴点按正常。地图、拖动、按钮不重复转发和触屏接管由 ARM64 独立回归测试覆盖，未逐个实测所有菜单。
