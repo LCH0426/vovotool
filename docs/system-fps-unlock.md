@@ -43,7 +43,7 @@
 
 ## 读取配置
 
-PowerKeeper 使用独立接口 `content://com.qi.vovotool.config/system_fps`，只返回 `enabled`、`system_fps_unlock`、`target_fps` 三列，不返回代理端口、令牌等其它配置，也不触发 `RootProxyService.reconcile()`。调用方 UID 必须等于 `com.miui.powerkeeper` 的 UID（包可见性受限时退化为该 UID 的包名匹配）。原配置接口 `content://com.qi.vovotool.config/state` 恢复为仅原神可读。
+PowerKeeper 使用独立接口 `content://com.qi.vovotool.config/system_fps`，只返回 `active`、`target_fps` 两列，不返回代理端口、令牌等其它配置，也不触发 `RootProxyService.reconcile()`。其中 `active` 等于「启用自定义图形设置」与「解除HyperOS对于原神的帧率限制」同时开启；「启用 PC 界面与原生键鼠」不参与，因此关闭键鼠/PC 界面后系统帧率解锁仍然生效。调用方 UID 必须等于 `com.miui.powerkeeper` 的 UID（包可见性受限时退化为该 UID 的包名匹配）。原配置接口 `content://com.qi.vovotool.config/state` 恢复为仅原神可读。
 
 ## 状态与诊断
 
@@ -61,6 +61,7 @@ PowerKeeper 使用独立接口 `content://com.qi.vovotool.config/system_fps`，�
 - 依赖 PowerKeeper 内部实现，未做跨版本兼容承诺；当前验证范围见下文。
 - 「跟随游戏」与「实际渲染帧率」不是同一概念：这里只解除系统层对显示刷新率的压制，游戏能否跑满仍取决于设备负载与游戏内设置。
 - 系统策略只对本模块配置的国服 `com.miHoYo.Yuanshen` 生效，其它应用和其它服未覆盖。
+- 系统策略只在「启用自定义图形设置」打开时生效：没有覆盖游戏帧率时，解锁系统刷新率没有意义。该功能与「启用 PC 界面与原生键鼠」无关。
 - 修改模块设置后需等待 3 秒缓存与 PowerKeeper 下一次刷新策略，不保证固定秒数；重启手机后由 PowerKeeper 进程重新加载模块。
 
 ## 验证
@@ -107,7 +108,19 @@ PowerKeeper 进程日志时间轴：
 - `note()` 只在 PowerKeeper 请求值变化时写日志。部分重启场景请求值仍是 60，因此「跟随游戏」档没有新的 `60 -> 144` 行；该档的策略值以模块界面显示为准，映射本身由单测覆盖。
 - 本次 LSPosed 日志中没有 `system frame rate hook installed` 行（PowerKeeper 进程启动早于日志文件建立），但 `system frame rate` 改写行证明 Hook 已安装。排查时以改写行为准。
 - 90 / 30 / 45 / 60 档未单独上机，由 `tests/SystemFpsPolicyTest.java` 覆盖。
-- 验证用构建之后又补了一处非 HyperOS 状态行文字修正（不影响上表结果）。
+
+## PC 界面开关修复验证（2026-11-30）
+
+问题：`/system_fps` 接口曾把模块主开关 `enabled`（「启用 PC 界面与原生键鼠」）作为第一列返回，`SystemFpsUnlock` 要求它为真，导致关闭 PC 界面后系统帧率解锁失效。修复后接口只返回 `active`（`graphics_enabled && system_fps_unlock`）和 `target_fps`，与键鼠/PC 界面开关无关。
+
+测试条件：图形设置开、帧率上限 120、系统解除开，游戏运行中切换 PC 界面开关。模块 0.1.34 修复构建 `sha256 fbcc6f849f9454f289fcd4f999526fe560821186b3c19f02862d2641a5e56387`。
+
+| 场景 | 结果 |
+|---|---|
+| 修复前 · PC 界面开 | 96.9 FPS（解锁生效） |
+| 修复前 · PC 界面关 | 59.5 FPS（解锁失效） |
+| 修复后 · PC 界面关 | 95.6 FPS（解锁仍生效） |
+| 修复后 · PC 界面关（另一场景） | 78.9 FPS，仍高于 60 |
 
 
 

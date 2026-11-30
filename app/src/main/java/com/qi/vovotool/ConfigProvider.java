@@ -67,8 +67,11 @@ public final class ConfigProvider extends ContentProvider {
     private Cursor systemFpsCursor(){
         checkSystemCaller();
         SharedPreferences p=Settings.preferences(getContext());
-        MatrixCursor result=new MatrixCursor(new String[]{"enabled","system_fps_unlock","target_fps"});
-        result.addRow(new Object[]{p.getBoolean("enabled",true)?1:0,p.getBoolean("system_fps_unlock",false)?1:0,p.getInt("target_fps",0)});
+        // The system policy only matters while the module actually overrides the game's
+        // frame cap. It must not depend on the PC UI/native input switch.
+        boolean active=p.getBoolean("graphics_enabled",false)&&p.getBoolean("system_fps_unlock",false);
+        MatrixCursor result=new MatrixCursor(new String[]{"active","target_fps"});
+        result.addRow(new Object[]{active?1:0,p.getInt("target_fps",0)});
         return result;
     }
     @Override public Bundle call(String method,String arg,Bundle extras){

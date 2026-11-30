@@ -119,10 +119,9 @@ final class SystemFpsUnlock {
             try {
                 cursor = context.getContentResolver().query(Uri.parse(CONFIG), null, null, null, null);
                 if (cursor != null && cursor.moveToFirst()) {
-                    int enabled = cursor.getInt(cursor.getColumnIndexOrThrow("enabled"));
-                    int unlock = cursor.getInt(cursor.getColumnIndexOrThrow("system_fps_unlock"));
+                    int active = cursor.getInt(cursor.getColumnIndexOrThrow("active"));
                     int fps = cursor.getInt(cursor.getColumnIndexOrThrow("target_fps"));
-                    if (enabled != 0 && unlock != 0) {
+                    if (active != 0) {
                         result = SystemFpsPolicy.resolve(fps, HyperOs.panelMaxHz(context));
                     }
                     errorLogged = false;
